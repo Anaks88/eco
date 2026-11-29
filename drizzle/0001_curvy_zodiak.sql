@@ -1,0 +1,1 @@
+ALTER TABLE `products` ADD `gallery_urls` text DEFAULT '[]' NOT NULL;

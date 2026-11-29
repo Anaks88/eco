@@ -1,0 +1,17 @@
+import Link from "next/link";
+import { and, desc, ne, or, like } from "drizzle-orm";
+import { updateUserStatusAction } from "@/actions/admin";
+import { getDb } from "@/lib/db";
+import { users } from "@/lib/db/schema";
+
+export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ q?: string; state?: string; updated?: string; error?: string }> }) {
+  const params = await searchParams;
+  const query = params.q?.trim();
+  const list = await getDb().select().from(users).where(and(ne(users.role, "admin"), query ? or(like(users.name, `%${query}%`), like(users.email, `%${query}%`)) : undefined)).orderBy(desc(users.createdAt)).limit(200);
+  const filtered = params.state === "active" ? list.filter((user) => user.isActive) : params.state === "inactive" ? list.filter((user) => !user.isActive) : list;
+  return <><div><p className="text-sm font-semibold uppercase tracking-[0.15em] text-green-800">People</p><h1 className="mt-1 text-3xl font-semibold">Customers</h1><p className="mt-2 text-sm text-stone-500">View accounts, order history, and account access.</p></div>
+    {(params.updated || params.error) && <p className="mt-4 rounded-xl bg-green-50 p-3 text-sm text-green-900">{params.error ? "Could not update that account." : "Account status updated."}</p>}
+    <form className="mt-6 grid gap-2 sm:grid-cols-[1fr_200px_auto]"><input name="q" defaultValue={query} placeholder="Search name or email" className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm" /><select name="state" defaultValue={params.state ?? ""} className="h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm"><option value="">All accounts</option><option value="active">Active</option><option value="inactive">Inactive</option></select><button className="rounded-xl bg-white px-5 text-sm font-semibold ring-1 ring-stone-300">Filter</button></form>
+    <div className="mt-5 overflow-hidden rounded-2xl border border-stone-200 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-stone-50 text-xs uppercase text-stone-500"><tr><th className="px-5 py-3">Customer</th><th className="px-5 py-3">Joined</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Manage</th></tr></thead><tbody className="divide-y divide-stone-100">{filtered.map((user) => <tr key={user.id}><td className="px-5 py-4"><Link href={`/admin/users/${user.id}`} className="font-semibold text-green-950">{user.name}</Link><p className="mt-1 text-xs text-stone-500">{user.email}</p></td><td className="px-5 py-4 text-stone-600">{user.createdAt.toLocaleDateString()}</td><td className="px-5 py-4">{user.isActive ? <span className="rounded-full bg-green-50 px-3 py-1 text-xs text-green-900">Active</span> : <span className="rounded-full bg-red-50 px-3 py-1 text-xs text-red-800">Inactive</span>}</td><td className="px-5 py-4"><div className="flex justify-end gap-4"><Link href={`/admin/users/${user.id}`} className="font-semibold text-green-900">Details</Link><form action={updateUserStatusAction}><input type="hidden" name="id" value={user.id} /><input type="hidden" name="isActive" value={user.isActive ? "false" : "true"} /><button className="text-sm font-semibold text-stone-700">{user.isActive ? "Deactivate" : "Activate"}</button></form></div></td></tr>)}</tbody></table></div>{!filtered.length && <p className="p-8 text-center text-sm text-stone-500">No customers match your filters.</p>}</div>
+  </>;
+}

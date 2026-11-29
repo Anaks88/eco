@@ -1,0 +1,21 @@
+import Link from "next/link";
+import { desc, eq } from "drizzle-orm";
+import { changePasswordAction, updateProfileAction } from "@/actions/auth";
+import { requireUser } from "@/lib/auth/guards";
+import { getDb } from "@/lib/db";
+import { orders } from "@/lib/db/schema";
+
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string; updated?: string }> }) {
+  const user = await requireUser();
+  const params = await searchParams;
+  const recentOrders = await getDb().select().from(orders).where(eq(orders.userId, user.id)).orderBy(desc(orders.createdAt)).limit(5);
+  return <main className="mx-auto min-h-[65vh] max-w-5xl px-5 py-10 lg:px-8"><p className="text-sm font-semibold uppercase tracking-[0.15em] text-green-800">Your account</p><h1 className="mt-2 text-4xl font-semibold tracking-tight">Hello, {user.name.split(" ")[0]}</h1>
+    {params.error && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-800">{params.error === "password" ? "Current password is incorrect or the new password does not meet the requirements." : "Please check the information and try again."}</p>}
+    {params.updated && <p className="mt-5 rounded-xl bg-green-50 p-4 text-sm text-green-900">Your {params.updated === "password" ? "password" : "profile"} was updated.</p>}
+    <div className="mt-8 grid gap-5 md:grid-cols-2">
+      <section className="rounded-2xl border border-stone-200 bg-white p-6"><h2 className="text-xl font-semibold">Profile details</h2><form action={updateProfileAction} className="mt-5 space-y-4"><label className="block text-sm font-medium">Full name<input name="name" required minLength={2} maxLength={100} defaultValue={user.name} className="mt-1.5 h-11 w-full rounded-xl border border-stone-300 px-3" /></label><label className="block text-sm font-medium">Email<input value={user.email} disabled className="mt-1.5 h-11 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 text-stone-500" /></label><label className="block text-sm font-medium">Phone<input name="phone" maxLength={40} defaultValue={user.phone ?? ""} className="mt-1.5 h-11 w-full rounded-xl border border-stone-300 px-3" /></label><button className="rounded-full bg-green-900 px-5 py-2.5 text-sm font-semibold text-white">Save profile</button></form></section>
+      <section className="rounded-2xl border border-stone-200 bg-white p-6"><h2 className="text-xl font-semibold">Change password</h2><p className="mt-1 text-sm text-stone-500">Use 10–72 characters.</p><form action={changePasswordAction} className="mt-5 space-y-4"><label className="block text-sm font-medium">Current password<input name="currentPassword" type="password" required autoComplete="current-password" className="mt-1.5 h-11 w-full rounded-xl border border-stone-300 px-3" /></label><label className="block text-sm font-medium">New password<input name="newPassword" type="password" required minLength={10} maxLength={72} autoComplete="new-password" className="mt-1.5 h-11 w-full rounded-xl border border-stone-300 px-3" /></label><button className="rounded-full border border-stone-300 px-5 py-2.5 text-sm font-semibold hover:bg-stone-50">Update password</button></form><Link href="/orders" className="mt-7 inline-block text-sm font-semibold text-green-900">View all my orders →</Link></section>
+    </div>
+    <section className="mt-7 rounded-2xl border border-stone-200 bg-white p-6"><div className="flex items-center justify-between"><h2 className="text-xl font-semibold">Recent orders</h2><Link href="/orders" className="text-sm font-semibold text-green-900">See all</Link></div>{recentOrders.length ? <div className="mt-4 divide-y divide-stone-100">{recentOrders.map((order) => <Link key={order.id} href={`/orders/${order.id}`} className="flex items-center justify-between gap-4 py-3 text-sm"><span><span className="font-semibold">{order.orderNumber}</span><span className="ml-3 text-stone-500">{order.createdAt.toLocaleDateString()}</span></span><span className="rounded-full bg-stone-100 px-3 py-1 text-xs capitalize">{order.status}</span></Link>)}</div> : <p className="mt-4 text-sm text-stone-500">No orders yet. <Link href="/products" className="font-semibold text-green-900">Explore the store</Link>.</p>}</section>
+  </main>;
+}
